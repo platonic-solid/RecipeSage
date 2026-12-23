@@ -218,6 +218,49 @@ const toNutritionOutput = (
   otherDetails: textOrNull(raw.otherDetails),
 });
 
+type NumericNutritionField = Exclude<
+  keyof NutritionOutput,
+  "servingSize" | "otherDetails"
+>;
+
+// Apple FM occasionally copies one nutrient's number into the next. These
+// patterns recover numbers that are explicitly attached to a label in common
+// nutrition lines (e.g. "30 mg sodium, 56 mg potassium"). Leave the model's
+// answer alone when there is no unambiguous printed value.
+const printedNutrientPatterns: ReadonlyArray<
+  readonly [NumericNutritionField, readonly RegExp[]]
+> = [
+  ["calories", [/\b(\d+(?:\.\d+)?)\s*(?:kcal|cal(?:orie)?s?)\b/i]],
+  ["protein", [/\b(\d+(?:\.\d+)?)\s*g\s+(?:pro|protein)\b/i]],
+  ["totalFat", [/\b(\d+(?:\.\d+)?)\s*g\s+total\s*fat\b/i]],
+  ["saturatedFat", [/\b(\d+(?:\.\d+)?)\s*g\s+sat(?:urated)?\.?\s*fat\b/i]],
+  [
+    "totalCarbs",
+    [/\b(\d+(?:\.\d+)?)\s*g\s+(?:total\s+)?carb(?:ohydrates?|s)?\b/i],
+  ],
+  ["dietaryFiber", [/\b(\d+(?:\.\d+)?)\s*g\s+(?:dietary\s+)?fib(?:re|er)\b/i]],
+  ["cholesterol", [/\b(\d+(?:\.\d+)?)\s*mg\s+(?:chol|cholesterol)\b/i]],
+  ["sodium", [/\b(\d+(?:\.\d+)?)\s*mg\s+sodium\b/i]],
+  ["potassium", [/\b(\d+(?:\.\d+)?)\s*mg\s+potassium\b/i]],
+];
+
+const applyPrintedNutrients = (
+  output: NutritionOutput,
+  text: string,
+): NutritionOutput => {
+  for (const [field, patterns] of printedNutrientPatterns) {
+    const matches = new Set<number>();
+    for (const pattern of patterns) {
+      const match = pattern.exec(text);
+      if (match) matches.add(Number(match[1]));
+    }
+    if (matches.size === 1) {
+      output[field] = [...matches][0];
+    }
+  }
+  return output;
+};
+
 export const textToNutrition = async (
   text: string,
 ): Promise<NutritionOutput | undefined> => {
@@ -261,5 +304,7 @@ export const textToNutrition = async (
     },
   );
 
-  return llmResponse ? toNutritionOutput(llmResponse) : undefined;
+  return llmResponse
+    ? applyPrintedNutrients(toNutritionOutput(llmResponse), text)
+    : undefined;
 };

@@ -98,7 +98,7 @@ describe("textToNutrition", () => {
     });
 
     const result = await textToNutrition(
-      "PER COOKIE: about 162 cal, 10 g fat, 2% calcium",
+      "The nutrition label is damaged and none of its numbers are legible.",
     );
 
     expect(result?.servingSize).toBeNull();
@@ -107,5 +107,40 @@ describe("textToNutrition", () => {
     expect(result?.calcium).toBeNull();
     expect(result?.transFat).toBe(0);
     expect(result?.otherDetails).toBeNull();
+  });
+
+  it("uses an explicitly labelled amount when the model copies the wrong number", async () => {
+    generateTextMock.mockResolvedValue({
+      output: {
+        servingSize: "1 cookie",
+        calories: "162",
+        totalFat: "10",
+        saturatedFat: "4",
+        transFat: "",
+        polyunsaturatedFat: "",
+        monounsaturatedFat: "",
+        cholesterol: "28",
+        sodium: "30",
+        totalCarbs: "17",
+        dietaryFiber: "1",
+        totalSugars: "",
+        addedSugars: "",
+        protein: "2",
+        vitaminD: "",
+        calcium: "",
+        iron: "",
+        // Apple FM has been observed to copy the sodium value here.
+        potassium: "30",
+        otherDetails: "% RDI: 2% calcium",
+      },
+      totalUsage: { totalTokens: 10 },
+    });
+
+    const result = await textToNutrition(
+      "PER COOKIE: about 162 cal, 2 g pro, 10 g total fat (4 g sat. fat), 17 g carb, 1 g fibre, 28 mg chol, 30 mg sodium, 56 mg potassium. % RDI: 2% calcium.",
+    );
+
+    expect(result?.sodium).toBe(30);
+    expect(result?.potassium).toBe(56);
   });
 });
