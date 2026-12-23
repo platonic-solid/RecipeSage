@@ -51,7 +51,10 @@ export const getDailyCreditUsage = async (
     Capabilities.MoreUsageCredits,
   );
   const limit = hasMoreCredits ? CONTRIBUTOR_DAILY_CREDITS : FREE_DAILY_CREDITS;
-  const unlimited = process.env.NODE_ENV === "selfhost" && hasMoreCredits;
+  // A self-hosted deployment uses local models and does not have a hosted
+  // service to pay for. The public hosted credit limits (and contributor
+  // upsells) must not meter a self-hosted install.
+  const unlimited = process.env.NODE_ENV === "selfhost";
 
   return { used, limit, resetsAt, unlimited };
 };
