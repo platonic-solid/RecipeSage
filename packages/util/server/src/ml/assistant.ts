@@ -24,6 +24,58 @@ const showdown = new Converter({
   openLinksInNewWindow: true,
 });
 
+const parseRecipeStringList = (value: string): string[] => {
+  const text = value.trim();
+  if (!text) return [];
+
+  if (text.startsWith("[")) {
+    try {
+      const parsed: unknown = JSON.parse(
+        text.replace(/,\s*([\]}])/g, "$1").replace(/,\s*$/, ""),
+      );
+      if (Array.isArray(parsed)) {
+        return parsed.map((item) => String(item).trim()).filter(Boolean);
+      }
+    } catch {
+      // Fall through to newline-separated parsing below.
+    }
+  }
+
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+};
+
+export const repairCreateRecipeArguments = (
+  inputJson: string,
+): string | null => {
+  let value: unknown;
+  try {
+    value = JSON.parse(inputJson);
+  } catch {
+    try {
+      value = JSON.parse(inputJson.replace(/,\s*([\]}])/g, "$1"));
+    } catch {
+      return null;
+    }
+  }
+
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const parsed = value as Record<string, unknown>;
+  let changed = false;
+
+  for (const field of ["ingredients", "instructions"] as const) {
+    if (typeof parsed[field] !== "string") continue;
+    const list = parseRecipeStringList(parsed[field]);
+    if (!list.length) continue;
+    parsed[field] = list;
+    changed = true;
+  }
+
+  return changed ? JSON.stringify(parsed) : null;
+};
+
 const FREE_MESSAGE_CAP = 5;
 const CONTRIB_MESSAGE_SOFTCAP = 50;
 const ABUSE_MESSAGE_CAP = 1440;
@@ -141,6 +193,11 @@ export class Assistant {
       timeout: AI_REQUEST_TIMEOUT_MS,
       tools: {
         createRecipe: initCreateAssistantRecipeTool(),
+      },
+      repairToolCall: async ({ toolCall }) => {
+        if (toolCall.toolName !== "createRecipe") return null;
+        const repairedInput = repairCreateRecipeArguments(toolCall.input);
+        return repairedInput ? { ...toolCall, input: repairedInput } : null;
       },
       onStepEnd: resultRecorder.onStepEnd,
     }).catch((err: unknown) => {
