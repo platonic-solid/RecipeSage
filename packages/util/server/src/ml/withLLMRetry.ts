@@ -18,6 +18,7 @@ const retryTemperature = (attempt: number) => attempt * RETRY_TEMPERATURE_STEP;
 export type LLMRetryCategory =
   | "text_to_recipe"
   | "text_to_nutrition"
+  | "recipe_label_suggestions"
   | "vision_to_recipe"
   | "moderate_discover_recipe";
 

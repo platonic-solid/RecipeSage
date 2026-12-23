@@ -4,6 +4,7 @@ import { TranslateService } from "@ngx-translate/core";
 import { Capacitor } from "@capacitor/core";
 
 import { RouteMap } from "./util.service";
+import { IS_SELFHOST } from "../../environments/environment";
 
 const THIRD_PARTY_AI_CONSENT_LOCALSTORAGE_KEY = "thirdPartyAiConsentGranted";
 
@@ -16,6 +17,9 @@ export class ThirdPartyAiConsentService {
   private translate = inject(TranslateService);
 
   async ensureConsent(): Promise<boolean> {
+    // Selfhost installs use the locally configured AI gateway, not a
+    // third-party service, so there is nothing for the user to consent to.
+    if (IS_SELFHOST) return true;
     if (Capacitor.getPlatform() !== "ios") return true;
     if (localStorage.getItem(THIRD_PARTY_AI_CONSENT_LOCALSTORAGE_KEY)) {
       return true;

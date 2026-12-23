@@ -82,4 +82,14 @@ export class MlActionsService extends ActionsBase {
       errorHandlers,
     );
   }
+
+  suggestRecipeLabels(
+    input: RouterInputs["ml"]["suggestRecipeLabels"],
+    errorHandlers?: ErrorHandlers,
+  ): Promise<RouterOutputs["ml"]["suggestRecipeLabels"] | undefined> {
+    return this.passThrough(
+      () => this.trpc.ml.suggestRecipeLabels.mutate(input),
+      errorHandlers,
+    );
+  }
 }

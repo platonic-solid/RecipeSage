@@ -96,8 +96,18 @@ import {
   documentTextOutline,
   linkOutline,
   optionsOutline,
+  sparklesOutline,
+  checkmarkOutline,
+  addOutline,
+  pencilOutline,
 } from "ionicons/icons";
 import { addIcons } from "ionicons";
+
+interface SuggestedRecipeLabel {
+  title: string;
+  existingLabelId: string | null;
+  selected: boolean;
+}
 
 @Component({
   standalone: true,
@@ -185,6 +195,11 @@ export class EditRecipePage {
   labels: LabelSummary[] = [];
   labelGroups: LabelGroupSummary[] = [];
   selectedLabels: LabelSummary[] = [];
+  suggestedLabels: SuggestedRecipeLabel[] = [];
+  suggestionsLoading = false;
+  suggestionsUnavailable = false;
+  suggestionsApplying = false;
+  private suggestionRequestId = 0;
 
   selectedLinkedRecipes: {
     id: string;
@@ -203,6 +218,10 @@ export class EditRecipePage {
       documentTextOutline,
       linkOutline,
       optionsOutline,
+      sparklesOutline,
+      checkmarkOutline,
+      addOutline,
+      pencilOutline,
     });
     this.applyRouteParams();
     this.load();
@@ -246,6 +265,7 @@ export class EditRecipePage {
   }
 
   async load() {
+    this.clearSuggestedLabelSuggestions();
     const loading = this.loadingService.start();
 
     // Important that we load all in parallel so that user isn't left waiting for slow connections
@@ -449,6 +469,7 @@ export class EditRecipePage {
     };
     this.images = [];
     this.selectedLabels = [];
+    this.clearSuggestedLabelSuggestions();
     this.selectedLinkedRecipes = [];
   }
 
@@ -521,6 +542,7 @@ export class EditRecipePage {
       this.recipe.instructions = response.data.recipe.instructions || "";
       this.recipe.notes = response.data.recipe.notes || "";
       this.markAsDirty();
+      void this.fetchSuggestedLabels(true);
     } finally {
       loading.dismiss();
     }
@@ -571,6 +593,7 @@ export class EditRecipePage {
         await this.parseAndApplyNutrition(response.data.recipe.nutritionInfo);
       }
       this.markAsDirty();
+      void this.fetchSuggestedLabels(true);
     } finally {
       loading.dismiss();
     }
@@ -1447,6 +1470,7 @@ export class EditRecipePage {
     this.recipe.instructions = response.data.recipe.instructions || "";
     this.recipe.notes = response.data.recipe.notes || "";
     this.markAsDirty();
+    void this.fetchSuggestedLabels(true);
 
     if (includeNutrition && response.data.recipe.nutritionInfo) {
       await this.parseAndApplyNutrition(response.data.recipe.nutritionInfo);
@@ -1574,6 +1598,7 @@ export class EditRecipePage {
         await this.parseAndApplyNutrition(response.data.recipe.nutritionInfo);
       }
       this.markAsDirty();
+      void this.fetchSuggestedLabels(true);
     } finally {
       loading.dismiss();
     }
@@ -1678,6 +1703,7 @@ export class EditRecipePage {
       await this.parseAndApplyNutrition(response.recipe.nutritionInfo);
     }
 
+    void this.fetchSuggestedLabels(true);
     loading.dismiss();
   }
 
@@ -1789,6 +1815,7 @@ export class EditRecipePage {
     this.recipe.notes = response.notes || "";
     this.markAsDirty();
     this.recipe.url = url;
+    void this.fetchSuggestedLabels(true);
 
     if (includeNutrition) {
       const appliedStructuredNutrition = this.applyClipNutrition(response);
@@ -1928,6 +1955,279 @@ export class EditRecipePage {
     });
 
     await popover.present();
+  }
+
+  private clearSuggestedLabelSuggestions() {
+    this.suggestionRequestId++;
+    this.suggestedLabels = [];
+    this.suggestionsLoading = false;
+    this.suggestionsUnavailable = false;
+    this.suggestionsApplying = false;
+  }
+
+  async suggestLabelsForRecipe() {
+    if (!(await this.thirdPartyAiConsentService.ensureConsent())) return;
+    await this.fetchSuggestedLabels();
+  }
+
+  private async fetchSuggestedLabels(autoApply = false) {
+    const requestId = ++this.suggestionRequestId;
+    this.suggestedLabels = [];
+    this.suggestionsUnavailable = false;
+    this.suggestionsApplying = false;
+    const selectedLabelIdsAtRequest = this.selectedLabels
+      .map((label) => label.id)
+      .sort()
+      .join(",");
+
+    const context = {
+      title: (this.recipe.title || "").slice(0, 500),
+      description: (this.recipe.description || "").slice(0, 5000),
+      ingredients: (this.recipe.ingredients || "").slice(0, 50000),
+      instructions: (this.recipe.instructions || "").slice(0, 50000),
+    };
+    if (!Object.values(context).some((value) => value.trim())) {
+      this.suggestionsLoading = false;
+      return;
+    }
+
+    this.suggestionsLoading = true;
+    try {
+      const response = await this.serverActionsService.ml.suggestRecipeLabels(
+        context,
+        { "*": () => {} },
+      );
+      if (requestId !== this.suggestionRequestId) return;
+      this.suggestionsLoading = false;
+
+      if (!response) {
+        this.suggestionsUnavailable = true;
+        return;
+      }
+
+      this.suggestedLabels = response.suggestions.map((suggestion) => ({
+        ...suggestion,
+        selected: true,
+      }));
+
+      if (autoApply) {
+        // Never override a label change the user made while the request ran.
+        const selectedLabelIdsNow = this.selectedLabels
+          .map((label) => label.id)
+          .sort()
+          .join(",");
+        if (selectedLabelIdsNow === selectedLabelIdsAtRequest) {
+          await this.applySuggestedLabels(false);
+        }
+      }
+    } catch {
+      if (requestId !== this.suggestionRequestId) return;
+      this.suggestionsLoading = false;
+      this.suggestionsUnavailable = true;
+    }
+  }
+
+  isSuggestedLabelApplied(suggestion: SuggestedRecipeLabel): boolean {
+    const title = cleanLabelTitle(suggestion.title);
+    return this.selectedLabels.some(
+      (label) => cleanLabelTitle(label.title) === title,
+    );
+  }
+
+  toggleSuggestedLabel(suggestion: SuggestedRecipeLabel) {
+    if (this.isSuggestedLabelApplied(suggestion)) {
+      // Applied automatically after an import: tapping removes the label from
+      // the recipe (and it can be re-applied with the Add selected button).
+      const title = cleanLabelTitle(suggestion.title);
+      this.selectedLabels = this.selectedLabels.filter(
+        (label) => cleanLabelTitle(label.title) !== title,
+      );
+      suggestion.selected = false;
+      this.markAsDirty();
+      return;
+    }
+    suggestion.selected = !suggestion.selected;
+  }
+
+  selectedSuggestedLabelCount(): number {
+    return this.suggestedLabels.filter(
+      (suggestion) =>
+        suggestion.selected && !this.isSuggestedLabelApplied(suggestion),
+    ).length;
+  }
+
+  dismissSuggestedLabels() {
+    this.suggestedLabels = [];
+    this.suggestionsUnavailable = false;
+  }
+
+  private normalizeSuggestedLabelTitle(raw: unknown): string | null {
+    if (typeof raw !== "string") return null;
+
+    const title = cleanLabelTitle(raw)
+      .replace(/[’]/g, "'")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    if (
+      title.length < 2 ||
+      title.length > 40 ||
+      title.split(" ").length > 4 ||
+      /[,\n\r;]/.test(title) ||
+      !/^[\p{L}\p{N}][\p{L}\p{N}'’\- ]*$/u.test(title)
+    ) {
+      return null;
+    }
+
+    return title;
+  }
+
+  async editSuggestedLabel(suggestion: SuggestedRecipeLabel) {
+    const [header, message, save, cancel, invalidHeader, invalidMessage, okay] =
+      await Promise.all([
+        this.translate
+          .get("pages.editRecipe.labelSuggestions.editHeader")
+          .toPromise(),
+        this.translate
+          .get("pages.editRecipe.labelSuggestions.editMessage")
+          .toPromise(),
+        this.translate
+          .get("pages.editRecipe.labelSuggestions.editSave")
+          .toPromise(),
+        this.translate.get("generic.cancel").toPromise(),
+        this.translate.get("generic.error").toPromise(),
+        this.translate
+          .get("pages.editRecipe.labelSuggestions.editInvalid")
+          .toPromise(),
+        this.translate.get("generic.okay").toPromise(),
+      ]);
+
+    const prompt = await this.alertCtrl.create({
+      header,
+      message,
+      inputs: [
+        {
+          name: "title",
+          type: "text",
+          value: suggestion.title,
+        },
+      ],
+      buttons: [
+        {
+          text: cancel,
+          role: "cancel",
+        },
+        {
+          text: save,
+          handler: (data) => {
+            const title = this.normalizeSuggestedLabelTitle(data?.title);
+            if (!title) {
+              void this.alertCtrl
+                .create({
+                  header: invalidHeader,
+                  message: invalidMessage,
+                  buttons: [{ text: okay }],
+                })
+                .then((alert) => alert.present());
+              return false;
+            }
+
+            suggestion.title = title;
+            suggestion.selected = true;
+            suggestion.existingLabelId =
+              this.labels.find(
+                (label) => cleanLabelTitle(label.title) === title,
+              )?.id ?? null;
+            return true;
+          },
+        },
+      ],
+    });
+
+    await prompt.present();
+  }
+
+  async applySuggestedLabels(removeApplied = true) {
+    if (this.suggestionsApplying) return;
+
+    const selected = this.suggestedLabels.filter(
+      (suggestion) =>
+        suggestion.selected && !this.isSuggestedLabelApplied(suggestion),
+    );
+    if (!selected.length) return;
+
+    this.suggestionsApplying = true;
+
+    const labelsToSelect: LabelSummary[] = [];
+    const appliedTitles = new Set<string>();
+
+    try {
+      for (const suggestion of selected) {
+        const normalized = cleanLabelTitle(suggestion.title);
+        if (!normalized) continue;
+
+        let label = this.labels.find(
+          (candidate) => cleanLabelTitle(candidate.title) === normalized,
+        );
+
+        if (!label) {
+          let labelConflict = false;
+          const created = await this.serverActionsService.labels.createLabel(
+            {
+              title: normalized,
+              labelGroupId: null,
+            },
+            {
+              409: () => {
+                labelConflict = true;
+              },
+              "*": () => {},
+            },
+          );
+
+          if (created) {
+            label = created;
+            this.labels = [...this.labels, created];
+          } else if (labelConflict) {
+            await this._loadLabels();
+            label = this.labels.find(
+              (candidate) => cleanLabelTitle(candidate.title) === normalized,
+            );
+          }
+        }
+
+        if (!label) continue;
+
+        if (!this.labels.some((candidate) => candidate.id === label.id)) {
+          this.labels = [...this.labels, label];
+        }
+        if (!labelsToSelect.some((candidate) => candidate.id === label.id)) {
+          labelsToSelect.push(label);
+        }
+        appliedTitles.add(normalized);
+      }
+
+      if (!labelsToSelect.length) return;
+
+      const selectedIds = new Set(this.selectedLabels.map((label) => label.id));
+      const additions = labelsToSelect.filter(
+        (label) => !selectedIds.has(label.id),
+      );
+
+      if (additions.length) {
+        this.selectedLabels = [...this.selectedLabels, ...additions];
+        this.markAsDirty();
+      }
+
+      this.labels.sort((a, b) => a.title.localeCompare(b.title));
+      if (removeApplied) {
+        this.suggestedLabels = this.suggestedLabels.filter(
+          (suggestion) => !appliedTitles.has(cleanLabelTitle(suggestion.title)),
+        );
+      }
+    } finally {
+      this.suggestionsApplying = false;
+    }
   }
 
   mapLabelsToSelectableItems(labels: LabelSummary[]) {

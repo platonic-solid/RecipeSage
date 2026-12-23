@@ -627,7 +627,106 @@
       <ion-label>
         <h2>{{ "pages.editRecipe.input.labels" | translate }}</h2>
       </ion-label>
+      <ion-button
+        slot="end"
+        fill="clear"
+        size="small"
+        (click)="suggestLabelsForRecipe()"
+        [disabled]="suggestionsLoading || suggestionsApplying"
+      >
+        <ion-icon name="sparkles-outline" slot="start"></ion-icon>
+        {{ "pages.editRecipe.labelSuggestions.suggest" | translate }}
+      </ion-button>
     </ion-item>
+
+    @if (suggestionsLoading) {
+      <ion-item lines="none" class="label-suggestions-status">
+        <ion-label>
+          <p>{{ "pages.editRecipe.labelSuggestions.loading" | translate }}</p>
+        </ion-label>
+      </ion-item>
+    }
+
+    @if (suggestionsUnavailable && !suggestionsLoading) {
+      <ion-item lines="none" class="label-suggestions-status">
+        <ion-label>
+          <p>
+            {{ "pages.editRecipe.labelSuggestions.unavailable" | translate }}
+          </p>
+        </ion-label>
+      </ion-item>
+    }
+
+    @if (suggestedLabels.length) {
+      <div class="label-suggestions">
+        <div class="label-suggestions-header">
+          <span>{{
+            "pages.editRecipe.labelSuggestions.title" | translate
+          }}</span>
+          <span class="label-suggestions-hint">
+            {{ "pages.editRecipe.labelSuggestions.hint" | translate }}
+          </span>
+        </div>
+        <div class="label-suggestions-chips">
+          @for (suggestion of suggestedLabels; track suggestion) {
+            <div class="label-suggestion-item">
+              <button
+                type="button"
+                class="label-suggestion-chip"
+                [class.selected]="suggestion.selected"
+                [class.applied]="isSuggestedLabelApplied(suggestion)"
+                (click)="toggleSuggestedLabel(suggestion)"
+              >
+                @if (
+                  suggestion.selected || isSuggestedLabelApplied(suggestion)
+                ) {
+                  <ion-icon name="checkmark-outline"></ion-icon>
+                } @else {
+                  <ion-icon name="add-outline"></ion-icon>
+                }
+                <span>{{ suggestion.title }}</span>
+                @if (!suggestion.existingLabelId) {
+                  <span class="label-suggestion-new">
+                    {{ "pages.editRecipe.labelSuggestions.new" | translate }}
+                  </span>
+                }
+              </button>
+              <button
+                type="button"
+                class="label-suggestion-edit"
+                [attr.aria-label]="
+                  'pages.editRecipe.labelSuggestions.editAria' | translate
+                "
+                (click)="editSuggestedLabel(suggestion)"
+              >
+                <ion-icon name="pencil-outline"></ion-icon>
+              </button>
+            </div>
+          }
+        </div>
+        <div class="label-suggestions-actions">
+          <ion-button
+            size="small"
+            (click)="applySuggestedLabels()"
+            [disabled]="
+              suggestionsApplying || selectedSuggestedLabelCount() === 0
+            "
+          >
+            {{
+              "pages.editRecipe.labelSuggestions.apply"
+                | translate: { count: selectedSuggestedLabelCount() }
+            }}
+          </ion-button>
+          <ion-button
+            size="small"
+            fill="clear"
+            (click)="dismissSuggestedLabels()"
+          >
+            {{ "pages.editRecipe.labelSuggestions.dismiss" | translate }}
+          </ion-button>
+        </div>
+      </div>
+    }
 
     <div class="label-input-group-container">
       <div class="label-input-group">

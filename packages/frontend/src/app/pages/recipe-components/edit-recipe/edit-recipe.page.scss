@@ -63,6 +63,112 @@
   margin-bottom: 100px;
 }
 
+.label-suggestions-status {
+  --padding-start: 16px;
+  --padding-end: 16px;
+
+  p {
+    margin: 4px 0 8px;
+    color: var(--ion-color-medium);
+  }
+}
+
+.label-suggestions {
+  margin: 0 16px 16px;
+  padding: 12px;
+  border: 1px solid var(--ion-color-light-shade);
+  border-radius: 12px;
+  background: var(--ion-item-background);
+
+  .label-suggestions-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin-bottom: 10px;
+    font-weight: 600;
+  }
+
+  .label-suggestions-hint {
+    font-size: 0.8rem;
+    font-weight: 400;
+    color: var(--ion-color-medium);
+  }
+
+  .label-suggestions-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .label-suggestions-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-top: 8px;
+  }
+}
+
+.label-suggestion-item {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--ion-color-medium);
+  border-radius: 999px;
+  padding: 0 2px 0 0;
+
+  .label-suggestion-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 4px 5px 10px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+
+  .label-suggestion-chip.selected {
+    color: var(--ion-color-primary);
+  }
+
+  .label-suggestion-chip.applied {
+    opacity: 0.6;
+  }
+
+  .label-suggestion-chip:disabled {
+    cursor: default;
+  }
+
+  ion-icon {
+    font-size: 1rem;
+  }
+
+  .label-suggestion-edit {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 6px 4px 2px;
+    border: none;
+    background: transparent;
+    color: var(--ion-color-medium);
+    cursor: pointer;
+
+    ion-icon {
+      font-size: 0.85rem;
+    }
+  }
+
+  .label-suggestion-new {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--ion-color-medium);
+  }
+}
+
 ion-accordion [slot="content"] {
   overflow: hidden;
 }
