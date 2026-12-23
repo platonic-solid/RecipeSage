@@ -567,6 +567,9 @@ export class EditRecipePage {
       this.recipe.ingredients = response.data.recipe.ingredients || "";
       this.recipe.instructions = response.data.recipe.instructions || "";
       this.recipe.notes = response.data.recipe.notes || "";
+      if (response.data.recipe.nutritionInfo) {
+        await this.parseAndApplyNutrition(response.data.recipe.nutritionInfo);
+      }
       this.markAsDirty();
     } finally {
       loading.dismiss();
@@ -687,6 +690,7 @@ export class EditRecipePage {
     this.recipe.nutritionCalcium = response.calcium;
     this.recipe.nutritionIron = response.iron;
     this.recipe.nutritionPotassium = response.potassium;
+    this.recipe.nutritionOtherDetails = response.otherDetails;
     this.markAsDirty();
   }
 
@@ -1565,6 +1569,9 @@ export class EditRecipePage {
       this.recipe.ingredients = response.data.recipe.ingredients || "";
       this.recipe.instructions = response.data.recipe.instructions || "";
       this.recipe.notes = response.data.recipe.notes || "";
+      if (response.data.recipe.nutritionInfo) {
+        await this.parseAndApplyNutrition(response.data.recipe.nutritionInfo);
+      }
       this.markAsDirty();
     } finally {
       loading.dismiss();
