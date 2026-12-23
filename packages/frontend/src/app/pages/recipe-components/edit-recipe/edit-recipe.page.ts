@@ -1467,7 +1467,8 @@ export class EditRecipePage {
             source: CameraSource.Prompt,
             direction: CameraDirection.Rear,
             quality: 85,
-            allowEditing: true,
+            // Keep the full frame: nutrition labels can sit at the edge of a photo.
+            allowEditing: false,
             width: 2160,
             webUseInput: true,
           }),
